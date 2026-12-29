@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Teleprompter</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+    font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+:root{
+  --bg-light:#f5f5f7; --surface-light:#fff; --border-light:#e0e0e0;
+  --text-light:#1d1d1f; --text-muted-light:#6e6e73; --accent-light:#007aff;
+  --bg-dark:#1c1c1e; --surface-dark:#2c2c2e; --border-dark:#3a3a3c;
+  --text-dark:#f5f5f7; --text-muted-dark:#98989d; --accent-dark:#0a84ff;
+  --radius:14px; --radius-sm:10px; --transition:.2s ease;
+}
+body{ background:var(--bg-light); color:var(--text-light);
+  transition:background var(--transition),color var(--transition);
+  min-height:100vh; display:flex; flex-direction:column; overflow-x:hidden;
+  font-size:16px; line-height:1.4; }
+body.dark{ background:var(--bg-dark); color:var(--text-dark); }
+
+.app-container{ max-width:1440px; margin:0 auto; padding:16px; display:flex;
+  flex-direction:column; flex:1; width:100%; }
+.app-header{ display:flex; align-items:center; justify-content:space-between;
+  padding:8px 0 16px; flex-wrap:wrap; gap:8px; }
+.app-title{ font-weight:700; font-size:1.5rem; letter-spacing:-.02em; }
+.header-actions{ display:flex; gap:8px; align-items:center; }
+
+.btn{ background:var(--surface-light); border:1px solid var(--border-light);
+  color:var(--text-light); padding:10px 18px; border-radius:40px; font-weight:500;
+  font-size:.9rem; cursor:pointer; transition:background var(--transition),
+  border var(--transition),transform .1s; display:inline-flex; align-items:center;
+  justify-content:center; gap:6px; white-space:nowrap; user-select:none; min-height:44px; }
+body.dark .btn{ background:var(--surface-dark); border-color:var(--border-dark); color:var(--text-dark); }
+.btn:active{ transform:scale(.97); }
+.btn-primary{ background:var(--accent-light); border-color:var(--accent-light); color:#fff; }
+body.dark .btn-primary{ background:var(--accent-dark); border-color:var(--accent-dark); }
+.btn-icon{ padding:10px; min-width:44px; border-radius:50%; }
+
+.workspace{ display:flex; flex-direction:column; gap:16px; flex:1; }
+.editor-panel,.custom-panel{ background:var(--surface-light); border-radius:var(--radius);
+  border:1px solid var(--border-light); padding:16px; display:flex; flex-direction:column;
+  gap:12px; transition:background var(--transition),border var(--transition); }
+body.dark .editor-panel,body.dark .custom-panel{ background:var(--surface-dark); border-color:var(--border-dark); }
+
+.script-textarea{ width:100%; min-height:200px; padding:16px; border-radius:var(--radius-sm);
+  border:1px solid var(--border-light); background:var(--bg-light); color:var(--text-light);
+  font-size:1rem; line-height:1.6; resize:vertical; outline:none;
+  transition:background var(--transition),border var(--transition); font-family:inherit; }
+body.dark .script-textarea{ background:var(--bg-dark); border-color:var(--border-dark); color:var(--text-dark); }
+.script-textarea:focus{ border-color:var(--accent-light); }
+
+.editor-stats{ display:flex; justify-content:space-between; font-size:.85rem; color:var(--text-muted-light); }
+body.dark .editor-stats{ color:var(--text-muted-dark); }
+.editor-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+
+.section-title{ font-size:.8rem; text-transform:uppercase; letter-spacing:.04em;
+  color:var(--text-muted-light); font-weight:600; }
+body.dark .section-title{ color:var(--text-muted-dark); }
+.control-group{ display:flex; flex-direction:column; gap:8px; }
+.control-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.slider-container{ display:flex; align-items:center; gap:10px; flex:1; }
+
+input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:6px;
+  border-radius:4px; background:var(--border-light); outline:none; }
+body.dark input[type=range]{ background:var(--border-dark); }
+input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:22px; height:22px;
+  border-radius:50%; background:var(--accent-light); cursor:pointer; border:none; }
+body.dark input[type=range]::-webkit-slider-thumb{ background:var(--accent-dark); }
+
+.value-display{ min-width:40px; text-align:right; font-weight:500; font-size:.9rem; }
+
+.preset-colors{ display:flex; gap:8px; flex-wrap:wrap; }
+.color-swatch{ width:36px; height:36px; border-radius:50%; border:2px solid var(--border-light);
+  cursor:pointer; transition:transform .1s,border-color .2s; }
+body.dark .color-swatch{ border-color:var(--border-dark); }
+.color-swatch.selected{ border-color:var(--accent-light); transform:scale(1.1); }
+body.dark .color-swatch.selected{ border-color:var(--accent-dark); }
+
+.font-family-select{ padding:10px 12px; border-radius:40px; border:1px solid var(--border-light);
+  background:var(--surface-light); color:var(--text-light); font-size:.9rem; width:100%;
+  outline:none; cursor:pointer; }
+body.dark .font-family-select{ background:var(--surface-dark); border-color:var(--border-dark); color:var(--text-dark); }
+
+.weight-buttons{ display:flex; gap:8px; flex-wrap:wrap; }
+.weight-btn{ flex:1; padding:8px; border-radius:40px; border:1px solid var(--border-light);
+  background:transparent; color:var(--text-light); cursor:pointer; font-size:.85rem;
+  font-weight:500; text-align:center; }
+body.dark .weight-btn{ border-color:var(--border-dark); color:var(--text-dark); }
+.weight-btn.active{ background:var(--accent-light); border-color:var(--accent-light); color:#fff; }
+body.dark .weight-btn.active{ background:var(--accent-dark); border-color:var(--accent-dark); }
+
+.align-buttons{ display:flex; gap:8px; }
+.align-btn{ flex:1; padding:8px; border-radius:40px; border:1px solid var(--border-light);
+  background:transparent; color:var(--text-light); cursor:pointer; font-size:1.1rem;
+  display:flex; align-items:center; justify-content:center; }
+body.dark .align-btn{ border-color:var(--border-dark); color:var(--text-dark); }
+.align-btn.active{ background:var(--accent-light); border-color:var(--accent-light); color:#fff; }
+body.dark .align-btn.active{ background:var(--accent-dark); border-color:var(--accent-dark); }
+
+/* === TELEPROMPTER OVERLAY: hidden by default, only shown with .active === */
+.teleprompter-overlay{
+  position:fixed; inset:0; background:#000; z-index:1000;
+  display:none;                 /* <-- critical: never visible unless .active */
+  flex-direction:column; justify-content:center; align-items:center;
+  overflow:hidden; color:#fff;
+}
+.teleprompter-overlay.active{ display:flex; }
+
+.teleprompter-content{ position:absolute; inset:0; overflow-y:auto; overflow-x:hidden;
+  padding:20vh 5vw; scrollbar-width:none; -ms-overflow-style:none; }
+.teleprompter-content::-webkit-scrollbar{ display:none; }
+
+.teleprompter-text{ white-space:pre-wrap; word-break:break-word; line-height:1.6;
+  text-align:center; will-change:transform; }
+.mirror-mode{ transform:scaleX(-1); }
+
+.reading-guide{ position:fixed; left:0; right:0; top:50%; height:2px;
+  background:rgba(255,255,255,.25); pointer-events:none; z-index:1002;
+  display:none; }
+.reading-guide.visible{ display:block; }
+
+.floating-controls{ position:fixed; bottom:20px; left:20px; right:20px; z-index:1003;
+  display:flex; justify-content:center; pointer-events:none; }
+.controls-bar{ background:rgba(30,30,30,.85); backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px); border-radius:60px; padding:10px 16px;
+  display:flex; align-items:center; gap:12px; box-shadow:0 8px 32px rgba(0,0,0,.4);
+  border:1px solid rgba(255,255,255,.15); pointer-events:auto; flex-wrap:wrap;
+  justify-content:center; }
+.controls-bar .btn{ background:rgba(255,255,255,.1); border:none; color:#fff;
+  padding:10px 16px; min-height:44px; font-size:.85rem; }
+.controls-bar .btn:active{ background:rgba(255,255,255,.25); }
+.controls-bar .speed-indicator{ font-weight:600; font-size:.9rem; min-width:60px;
+  text-align:center; color:#fff; }
+
+.countdown-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000;
+  display:none; justify-content:center; align-items:center; font-size:8rem;
+  font-weight:700; color:#fff; pointer-events:none; }
+.countdown-overlay.active{ display:flex; }
+
+.toast{ position:fixed; bottom:100px; left:50%; transform:translateX(-50%);
+  background:rgba(30,30,30,.95); color:#fff; padding:12px 24px; border-radius:40px;
+  font-size:.9rem; z-index:3000; opacity:0; transition:opacity .3s; pointer-events:none;
+  border:1px solid rgba(255,255,255,.15); }
+.toast.show{ opacity:1; }
+
+@media(min-width:1024px){
+  .workspace{ flex-direction:row; gap:24px; }
+  .editor-panel{ flex:1.2; }
+  .custom-panel{ flex:.8; max-width:380px; }
+  .app-container{ padding:24px 32px; }
+  .teleprompter-content{ padding:18vh 10vw; }
+}
+@media(min-width:768px) and (max-width:1023px){
+  .workspace{ flex-direction:row; gap:16px; }
+  .editor-panel{ flex:1.5; }
+  .custom-panel{ flex:.8; max-width:320px; }
+}
+@media(max-width:767px){
+  .editor-actions{ flex-direction:column; }
+  .editor-actions .btn{ width:100%; }
+  .app-header{ flex-direction:column; align-items:flex-start; }
+  .header-actions{ width:100%; justify-content:flex-end; }
+  .controls-bar{ padding:8px 12px; gap:6px; }
+  .controls-bar .btn{ padding:8px 12px; font-size:.75rem; min-height:40px; }
+  .floating-controls{ bottom:10px; left:10px; right:10px; }
+}
+.hidden{ display:none !important; }
+::-webkit-scrollbar{ width:8px; height:8px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:var(--border-light); border-radius:10px; }
+body.dark ::-webkit-scrollbar-thumb{ background:var(--border-dark); }
+</style>
+</head>
+<body>
+<div class="app-container">
+  <header class="app-header">
+    <div class="app-title">Teleprompter</div>
+    <div class="header-actions">
+      <button class="btn btn-icon" id="themeToggle" title="Toggle theme">🌙</button>
+      <button class="btn" id="savePresetBtn">Save Preset</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="editor-panel">
+      <textarea class="script-textarea" id="scriptInput" placeholder="Paste or type your script here..." spellcheck="false"></textarea>
+      <div class="editor-stats">
+        <span id="wordCount">0 words</span>
+        <span id="readingTime">~0 min read</span>
+      </div>
+      <div class="editor-actions">
+        <button class="btn" id="clearBtn">Clear</button>
+        <button class="btn" id="selectAllBtn">Select All</button>
+        <button class="btn" id="copyBtn">Copy</button>
+        <button class="btn btn-primary" id="startPrompterBtn" style="flex:1;min-width:180px;">▶ START TELEPROMPTER</button>
+      </div>
+    </div>
+
+    <div class="custom-panel">
+      <div class="control-group">
+        <div class="section-title">TEXT</div>
+        <div class="control-row">
+          <span>Font Size</span>
+          <div class="slider-container">
+            <button class="btn btn-icon" id="fontSizeDecrease" style="width:36px;height:36px;padding:0;">−</button>
+            <input type="range" id="fontSizeSlider" min="16" max="100" value="48" step="1">
+            <button class="btn btn-icon" id="fontSizeIncrease" style="width:36px;height:36px;padding:0;">+</button>
+          </div>
+          <span class="value-display" id="fontSizeValue">48px</span>
+        </div>
+        <div class="control-row">
+          <span>Font Family</span>
+          <select class="font-family-select" id="fontFamilySelect">
+            <option value="Inter, system-ui, sans-serif">Inter</option>
+            <option value="Arial, Helvetica, sans-serif">Arial</option>
+            <option value="Roboto, sans-serif">Roboto</option>
+            <option value="'Open Sans', sans-serif">Open Sans</option>
+            <option value="Georgia, serif">Georgia</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <span>Font Weight</span>
+          <div class="weight-buttons">
+            <button class="weight-btn active" data-weight="400">Normal</button>
+            <button class="weight-btn" data-weight="500">Medium</button>
+            <button class="weight-btn" data-weight="700">Bold</button>
+          </div>
+        </div>
+        <div class="control-row">
+          <span>Text Color</span>
+          <div class="preset-colors">
+            <div class="color-swatch selected" data-color="#ffffff" style="background:#fff;"></div>
+            <div class="color-swatch" data-color="#000000" style="background:#000;"></div>
+            <div class="color-swatch" data-color="#f5f5f7" style="background:#f5f5f7;"></div>
+            <div class="color-swatch" data-color="#ffcc00" style="background:#ffcc00;"></div>
+            <div class="color-swatch" data-color="#ff3b30" style="background:#ff3b30;"></div>
+          </div>
+        </div>
+        <input type="text" id="customTextColor" class="font-family-select" placeholder="#ffffff" value="#ffffff" style="margin-top:4px;">
+        <div class="control-row">
+          <span>Alignment</span>
+          <div class="align-buttons">
+            <button class="align-btn" data-align="left">⬅</button>
+            <button class="align-btn active" data-align="center">⬌</button>
+            <button class="align-btn" data-align="right">➡</button>
+          </div>
+        </div>
+        <div class="control-row">
+          <span>Line Spacing</span>
+          <div class="weight-buttons">
+            <button class="weight-btn" data-lineheight="1.2">Compact</button>
+            <button class="weight-btn active" data-lineheight="1.6">Normal</button>
+            <button class="weight-btn" data-lineheight="2.0">Relaxed</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="section-title">DISPLAY</div>
+        <div class="control-row">
+          <span>Background</span>
+          <div class="preset-colors">
+            <div class="color-swatch selected" data-bgcolor="#000000" style="background:#000;"></div>
+            <div class="color-swatch" data-bgcolor="#ffffff" style="background:#fff;"></div>
+            <div class="color-swatch" data-bgcolor="#2c2c2e" style="background:#2c2c2e;"></div>
+            <div class="color-swatch" data-bgcolor="#00aa00" style="background:#00aa00;"></div>
+          </div>
+        </div>
+        <input type="text" id="customBgColor" class="font-family-select" placeholder="#000000" value="#000000">
+        <div class="control-row">
+          <span>Mirror Mode</span>
+          <button class="btn" id="mirrorToggle" style="min-height:36px;padding:6px 16px;">OFF</button>
+        </div>
+        <div class="control-row">
+          <span>Reading Guide</span>
+          <button class="btn" id="guideToggle" style="min-height:36px;padding:6px 16px;">ON</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="section-title">SCROLLING</div>
+        <div class="control-row">
+          <span>Speed</span>
+          <div class="slider-container">
+            <button class="btn btn-icon" id="speedDecrease" style="width:36px;height:36px;padding:0;">−</button>
+            <input type="range" id="speedSlider" min="1" max="10" value="3" step="1">
+            <button class="btn btn-icon" id="speedIncrease" style="width:36px;height:36px;padding:0;">+</button>
+          </div>
+          <span class="value-display" id="speedValue">3</span>
+        </div>
+        <div class="control-row">
+          <span>Countdown</span>
+          <button class="btn" id="countdownToggle" style="min-height:36px;padding:6px 16px;">ON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="teleprompter-overlay" id="teleprompterOverlay">
+  <div class="reading-guide" id="readingGuide"></div>
+  <div class="teleprompter-content" id="teleprompterContent">
+    <div class="teleprompter-text" id="teleprompterText"></div>
+  </div>
+  <div class="floating-controls">
+    <div class="controls-bar">
+      <button class="btn" id="playPauseBtn">▶ Play</button>
+      <button class="btn" id="restartBtn">⟲ Restart</button>
+      <button class="btn" id="speedDownBtn">−</button>
+      <span class="speed-indicator" id="speedIndicator">3</span>
+      <button class="btn" id="speedUpBtn">+</button>
+      <button class="btn" id="fontDownBtn">A−</button>
+      <button class="btn" id="fontUpBtn">A+</button>
+      <button class="btn" id="exitPrompterBtn">✕ Exit</button>
+      <button class="btn" id="fullscreenBtn">⛶</button>
+    </div>
+  </div>
+</div>
+
+<div class="countdown-overlay" id="countdownOverlay"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+const state = {
+  script:'', fontSize:48, fontFamily:'Inter, system-ui, sans-serif',
+  fontWeight:400, textColor:'#ffffff', bgColor:'#000000',
+  alignment:'center', lineHeight:1.6, speed:3,
+  mirror:false, readingGuide:true, countdown:true,
+  isPlaying:false, isReadingMode:false,
+  animationFrame:null, lastTimestamp:0, scrollAccumulator:0
+};
+
+// DOM refs
+const $ = id => document.getElementById(id);
+const scriptInput=$('scriptInput'), wordCountEl=$('wordCount'), readingTimeEl=$('readingTime');
+const fontSizeSlider=$('fontSizeSlider'), fontSizeValue=$('fontSizeValue');
+const fontSizeIncrease=$('fontSizeIncrease'), fontSizeDecrease=$('fontSizeDecrease');
+const fontFamilySelect=$('fontFamilySelect');
+const weightBtns=document.querySelectorAll('.weight-btn[data-weight]');
+const lineHeightBtns=document.querySelectorAll('.weight-btn[data-lineheight]');
+const alignBtns=document.querySelectorAll('.align-btn');
+const presetTextColors=document.querySelectorAll('.color-swatch[data-color]');
+const presetBgColors=document.querySelectorAll('.color-swatch[data-bgcolor]');
+const customTextColor=$('customTextColor'), customBgColor=$('customBgColor');
+const mirrorToggle=$('mirrorToggle'), guideToggle=$('guideToggle');
+const speedSlider=$('speedSlider'), speedValue=$('speedValue');
+const speedIncrease=$('speedIncrease'), speedDecrease=$('speedDecrease');
+const countdownToggle=$('countdownToggle');
+const startPrompterBtn=$('startPrompterBtn');
+const clearBtn=$('clearBtn'), selectAllBtn=$('selectAllBtn'), copyBtn=$('copyBtn');
+const themeToggle=$('themeToggle'), savePresetBtn=$('savePresetBtn');
+
+const overlay=$('teleprompterOverlay'), prompterContent=$('teleprompterContent');
+const prompterText=$('teleprompterText'), readingGuide=$('readingGuide');
+const playPauseBtn=$('playPauseBtn'), restartBtn=$('restartBtn');
+const speedDownBtn=$('speedDownBtn'), speedUpBtn=$('speedUpBtn'), speedIndicator=$('speedIndicator');
+const fontDownBtn=$('fontDownBtn'), fontUpBtn=$('fontUpBtn');
+const exitPrompterBtn=$('exitPrompterBtn'), fullscreenBtn=$('fullscreenBtn');
+const countdownOverlay=$('countdownOverlay'), toastEl=$('toast');
+
+function showToast(msg){
+  toastEl.textContent=msg; toastEl.classList.add('show');
+  clearTimeout(toastEl._t);
+  toastEl._t=setTimeout(()=>toastEl.classList.remove('show'),2000);
+}
+
+function updateWordCount(){
+  const text=scriptInput.value.trim();
+  const words=text?text.split(/\s+/).length:0;
+  wordCountEl.textContent=words+' word'+(words!==1?'s':'');
+  readingTimeEl.textContent='~'+Math.ceil(words/150)+' min read';
+}
+
+function saveScript(){
+  state.script=scriptInput.value;
+  try{ localStorage.setItem('teleprompter_script',state.script); }catch(e){}
+}
+
+function loadScript(){
+  try{
+    const saved=localStorage.getItem('teleprompter_script');
+    if(saved){ scriptInput.value=saved; state.script=saved; }
+  }catch(e){}
+  updateWordCount();
+}
+
+function savePreferences(){
+  const prefs={
+    fontSize:state.fontSize, fontFamily:state.fontFamily, fontWeight:state.fontWeight,
+    textColor:state.textColor, bgColor:state.bgColor, alignment:state.alignment,
+    lineHeight:state.lineHeight, speed:state.speed, mirror:state.mirror,
+    readingGuide:state.readingGuide, countdown:state.countdown,
+    darkMode:document.body.classList.contains('dark')
+  };
+  try{ localStorage.setItem('teleprompter_prefs',JSON.stringify(prefs)); }catch(e){}
+}
+
+function loadPreferences(){
+  try{
+    const saved=localStorage.getItem('teleprompter_prefs');
+    if(saved){
+      const p=JSON.parse(saved);
+      state.fontSize=p.fontSize??48;
+      state.fontFamily=p.fontFamily??'Inter, system-ui, sans-serif';
+      state.fontWeight=p.fontWeight??400;
+      state.textColor=p.textColor??'#ffffff';
+      state.bgColor=p.bgColor??'#000000';
+      state.alignment=p.alignment??'center';
+      state.lineHeight=p.lineHeight??1.6;
+      state.speed=p.speed??3;
+      state.mirror=p.mirror??false;
+      state.readingGuide=p.readingGuide??true;
+      state.countdown=p.countdown??true;
+      if(p.darkMode) document.body.classList.add('dark');
+    }
+  }catch(e){}
+  applyPreferences();
+}
+
+function applyPreferences(){
+  fontSizeSlider.value=state.fontSize;
+  fontSizeValue.textContent=state.fontSize+'px';
+  fontFamilySelect.value=state.fontFamily;
+  weightBtns.forEach(b=>b.classList.toggle('active',parseInt(b.dataset.weight)===state.fontWeight));
+  lineHeightBtns.forEach(b=>b.classList.toggle('active',parseFloat(b.dataset.lineheight)===state.lineHeight));
+  alignBtns.forEach(b=>b.classList.toggle('active',b.dataset.align===state.alignment));
+  presetTextColors.forEach(sw=>sw.classList.toggle('selected',sw.dataset.color===state.textColor));
+  presetBgColors.forEach(sw=>sw.classList.toggle('selected',sw.dataset.bgcolor===state.bgColor));
+  customTextColor.value=state.textColor;
+  customBgColor.value=state.bgColor;
+  mirrorToggle.textContent=state.mirror?'ON':'OFF';
+  guideToggle.textContent=state.readingGuide?'ON':'OFF';
+  speedSlider.value=state.speed;
+  speedValue.textContent=state.speed;
+  countdownToggle.textContent=state.countdown?'ON':'OFF';
+  updateTeleprompterStyles();
+}
+
+function updateTeleprompterStyles(){
+  const align=state.alignment==='left'?'left':state.alignment==='right'?'right':'center';
+  prompterText.style.fontSize=state.fontSize+'px';
+  prompterText.style.fontFamily=state.fontFamily;
+  prompterText.style.fontWeight=state.fontWeight;
+  prompterText.style.color=state.textColor;
+  prompterText.style.textAlign=align;
+  prompterText.style.lineHeight=state.lineHeight;
+  prompterText.classList.toggle('mirror-mode',state.mirror);
+  overlay.style.background=state.bgColor;
+  readingGuide.classList.toggle('visible',state.readingGuide && state.isReadingMode);
+}
+
+// ---- Scrolling engine ----
+function startScrolling(){
+  if(state.isPlaying) return;
+  state.isPlaying=true;
+  playPauseBtn.textContent='⏸ Pause';
+  state.lastTimestamp=performance.now();
+  state.animationFrame=requestAnimationFrame(scrollStep);
+}
+
+function pauseScrolling(){
+  state.isPlaying=false;
+  playPauseBtn.textContent='▶ Play';
+  if(state.animationFrame){ cancelAnimationFrame(state.animationFrame); state.animationFrame=null; }
+}
+
+function scrollStep(timestamp){
+  if(!state.isPlaying) return;
+  const delta=Math.min(timestamp-state.lastTimestamp,50); // cap to avoid jumps
+  state.lastTimestamp=timestamp;
+
+  // speed 1 -> 0.4px/frame, speed 10 -> 6px/frame (at 60fps)
+  const pxPerFrame=(0.4+(state.speed-1)*0.622)*(delta/16.67);
+  state.scrollAccumulator+=pxPerFrame;
+
+  if(state.scrollAccumulator>=1){
+    const amount=Math.floor(state.scrollAccumulator);
+    state.scrollAccumulator-=amount;
+    prompterContent.scrollTop+=amount;
+  }
+
+  // end reached?
+  if(prompterContent.scrollTop+prompterContent.clientHeight>=prompterContent.scrollHeight-2){
+    pauseScrolling();
+    return;
+  }
+  state.animationFrame=requestAnimationFrame(scrollStep);
+}
+
+function resetScroll(){
+  prompterContent.scrollTop=0;
+  state.scrollAccumulator=0;
+}
+
+// ---- Reading mode ----
+function startReadingMode(){
+  const script=scriptInput.value.trim();
+  if(!script){ showToast('Please enter a script first'); return; }
+
+  state.isReadingMode=true;
+  state.script=script;
+  prompterText.textContent=script;
+  updateTeleprompterStyles();
+
+  overlay.classList.add('active');
+  resetScroll();
+  state.isPlaying=false;
+  playPauseBtn.textContent='▶ Play';
+  readingGuide.classList.toggle('visible',state.readingGuide);
+
+  requestWakeLock();
+
+  if(state.countdown){ startCountdown(); }
+  else { startScrolling(); }
+}
+
+function startCountdown(){
+  let count=3;
+  countdownOverlay.classList.add('active');
+  countdownOverlay.textContent=count;
+  const interval=setInterval(()=>{
+    count--;
+    if(count>0){ countdownOverlay.textContent=count; }
+    else if(count===0){ countdownOverlay.textContent='START'; }
+    else{
+      clearInterval(interval);
+      countdownOverlay.classList.remove('active');
+      startScrolling();
+    }
+  },1000);
+}
+
+function exitReadingMode(){
+  pauseScrolling();
+  state.isReadingMode=false;
+  overlay.classList.remove('active');
+  readingGuide.classList.remove('visible');
+  releaseWakeLock();
+  if(document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); }
+}
+
+async function requestWakeLock(){
+  if('wakeLock' in navigator){
+    try{ state.wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
+  }
+}
+function releaseWakeLock(){
+  if(state.wakeLock){ state.wakeLock.release(); state.wakeLock=null; }
+}
+
+// ---- Events ----
+scriptInput.addEventListener('input',()=>{ saveScript(); updateWordCount(); });
+clearBtn.addEventListener('click',()=>{ scriptInput.value=''; saveScript(); updateWordCount(); });
+selectAllBtn.addEventListener('click',()=>scriptInput.select());
+copyBtn.addEventListener('click',()=>{
+  scriptInput.select();
+  try{ document.execCommand('copy'); showToast('Copied'); }catch(e){}
+});
+
+fontSizeSlider.addEventListener('input',()=>{
+  state.fontSize=parseInt(fontSizeSlider.value);
+  fontSizeValue.textContent=state.fontSize+'px';
+  updateTeleprompterStyles(); savePreferences();
+});
+fontSizeIncrease.addEventListener('click',()=>{
+  if(state.fontSize<100){
+    state.fontSize++; fontSizeSlider.value=state.fontSize;
+    fontSizeValue.textContent=state.fontSize+'px';
+    updateTeleprompterStyles(); savePreferences();
+  }
+});
+fontSizeDecrease.addEventListener('click',()=>{
+  if(state.fontSize>16){
+    state.fontSize--; fontSizeSlider.value=state.fontSize;
+    fontSizeValue.textContent=state.fontSize+'px';
+    updateTeleprompterStyles(); savePreferences();
+  }
+});
+
+fontFamilySelect.addEventListener('change',()=>{
+  state.fontFamily=fontFamilySelect.value;
+  updateTeleprompterStyles(); savePreferences();
+});
+
+weightBtns.forEach(btn=>btn.addEventListener('click',()=>{
+  weightBtns.forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  state.fontWeight=parseInt(btn.dataset.weight);
+  updateTeleprompterStyles(); savePreferences();
+}));
+
+lineHeightBtns.forEach(btn=>btn.addEventListener('click',()=>{
+  lineHeightBtns.forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  state.lineHeight=parseFloat(btn.dataset.lineheight);
+  updateTeleprompterStyles(); savePreferences();
+}));
+
+alignBtns.forEach(btn=>btn.addEventListener('click',()=>{
+  alignBtns.forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  state.alignment=btn.dataset.align;
+  updateTeleprompterStyles(); savePreferences();
+}));
+
+presetTextColors.forEach(sw=>sw.addEventListener('click',()=>{
+  presetTextColors.forEach(s=>s.classList.remove('selected'));
+  sw.classList.add('selected');
+  state.textColor=sw.dataset.color;
+  customTextColor.value=state.textColor;
+  updateTeleprompterStyles(); savePreferences();
+}));
+customTextColor.addEventListener('input',()=>{
+  const val=customTextColor.value;
+  if(/^#[0-9a-fA-F]{6}$/.test(val)){
+    state.textColor=val;
+    presetTextColors.forEach(s=>s.classList.toggle('selected',s.dataset.color===val));
+    updateTeleprompterStyles(); savePreferences();
+  }
+});
+
+presetBgColors.forEach(sw=>sw.addEventListener('click',()=>{
+  presetBgColors.forEach(s=>s.classList.remove('selected'));
+  sw.classList.add('selected');
+  state.bgColor=sw.dataset.bgcolor;
+  customBgColor.value=state.bgColor;
+  updateTeleprompterStyles(); savePreferences();
+}));
+customBgColor.addEventListener('input',()=>{
+  const val=customBgColor.value;
+  if(/^#[0-9a-fA-F]{6}$/.test(val)){
+    state.bgColor=val;
+    presetBgColors.forEach(s=>s.classList.toggle('selected',s.dataset.bgcolor===val));
+    updateTeleprompterStyles(); savePreferences();
+  }
+});
+
+mirrorToggle.addEventListener('click',()=>{
+  state.mirror=!state.mirror;
+  mirrorToggle.textContent=state.mirror?'ON':'OFF';
+  updateTeleprompterStyles(); savePreferences();
+});
+guideToggle.addEventListener('click',()=>{
+  state.readingGuide=!state.readingGuide;
+  guideToggle.textContent=state.readingGuide?'ON':'OFF';
+  readingGuide.classList.toggle('visible',state.readingGuide && state.isReadingMode);
+  savePreferences();
+});
+
+speedSlider.addEventListener('input',()=>{
+  state.speed=parseInt(speedSlider.value);
+  speedValue.textContent=state.speed;
+  speedIndicator.textContent=state.speed;
+  savePreferences();
+});
+speedIncrease.addEventListener('click',()=>{
+  if(state.speed<10){
+    state.speed++; speedSlider.value=state.speed;
+    speedValue.textContent=state.speed; speedIndicator.textContent=state.speed;
+    savePreferences();
+  }
+});
+speedDecrease.addEventListener('click',()=>{
+  if(state.speed>1){
+    state.speed--; speedSlider.value=state.speed;
+    speedValue.textContent=state.speed; speedIndicator.textContent=state.speed;
+    savePreferences();
+  }
+});
+countdownToggle.addEventListener('click',()=>{
+  state.countdown=!state.countdown;
+  countdownToggle.textContent=state.countdown?'ON':'OFF';
+  savePreferences();
+});
+
+startPrompterBtn.addEventListener('click',startReadingMode);
+
+themeToggle.addEventListener('click',()=>{
+  document.body.classList.toggle('dark');
+  themeToggle.textContent=document.body.classList.contains('dark')?'☀️':'🌙';
+  savePreferences();
+});
+savePresetBtn.addEventListener('click',()=>{ savePreferences(); showToast('Preset saved'); });
+
+// Teleprompter controls
+playPauseBtn.addEventListener('click',()=>{ state.isPlaying?pauseScrolling():startScrolling(); });
+restartBtn.addEventListener('click',()=>{
+  pauseScrolling(); resetScroll();
+  if(state.countdown) startCountdown(); else startScrolling();
+});
+speedDownBtn.addEventListener('click',()=>{
+  if(state.speed>1){ state.speed--; speedSlider.value=state.speed;
+    speedValue.textContent=state.speed; speedIndicator.textContent=state.speed; }
+});
+speedUpBtn.addEventListener('click',()=>{
+  if(state.speed<10){ state.speed++; speedSlider.value=state.speed;
+    speedValue.textContent=state.speed; speedIndicator.textContent=state.speed; }
+});
+fontDownBtn.addEventListener('click',()=>{
+  if(state.fontSize>16){ state.fontSize-=2; fontSizeSlider.value=state.fontSize;
+    fontSizeValue.textContent=state.fontSize+'px'; updateTeleprompterStyles(); }
+});
+fontUpBtn.addEventListener('click',()=>{
+  if(state.fontSize<100){ state.fontSize+=2; fontSizeSlider.value=state.fontSize;
+    fontSizeValue.textContent=state.fontSize+'px'; updateTeleprompterStyles(); }
+});
+exitPrompterBtn.addEventListener('click',exitReadingMode);
+fullscreenBtn.addEventListener('click',()=>{
+  if(!document.fullscreenElement) overlay.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+});
+document.addEventListener('fullscreenchange',()=>{
+  fullscreenBtn.textContent=document.fullscreenElement?'⛶ Exit':'⛶';
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown',(e)=>{
+  if(!state.isReadingMode) return;
+  switch(e.code){
+    case 'Space': e.preventDefault(); state.isPlaying?pauseScrolling():startScrolling(); break;
+    case 'ArrowUp': e.preventDefault(); if(state.speed<10){ state.speed++; speedSlider.value=state.speed; speedValue.textContent=state.speed; speedIndicator.textContent=state.speed; } break;
+    case 'ArrowDown': e.preventDefault(); if(state.speed>1){ state.speed--; speedSlider.value=state.speed; speedValue.textContent=state.speed; speedIndicator.textContent=state.speed; } break;
+    case 'Equal': case 'NumpadAdd': e.preventDefault(); if(state.fontSize<100){ state.fontSize++; fontSizeSlider.value=state.fontSize; fontSizeValue.textContent=state.fontSize+'px'; updateTeleprompterStyles(); } break;
+    case 'Minus': case 'NumpadSubtract': e.preventDefault(); if(state.fontSize>16){ state.fontSize--; fontSizeSlider.value=state.fontSize; fontSizeValue.textContent=state.fontSize+'px'; updateTeleprompterStyles(); } break;
+    case 'KeyR': e.preventDefault(); restartBtn.click(); break;
+    case 'Escape':
+      if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+      else exitReadingMode();
+      break;
+  }
+});
+
+// Manual wheel scroll when paused
+prompterContent.addEventListener('wheel',(e)=>{
+  if(state.isReadingMode && !state.isPlaying){
+    e.preventDefault();
+    prompterContent.scrollTop += e.deltaY*0.5;
+  }
+},{passive:false});
+
+// Manual touch scroll when paused
+let touchStartY=0;
+prompterContent.addEventListener('touchstart',(e)=>{ touchStartY=e.touches[0].clientY; },{passive:true});
+prompterContent.addEventListener('touchmove',(e)=>{
+  if(state.isReadingMode && !state.isPlaying){
+    const delta=touchStartY-e.touches[0].clientY;
+    touchStartY=e.touches[0].clientY;
+    prompterContent.scrollTop+=delta;
+    e.preventDefault();
+  }
+},{passive:false});
+
+// ---- Init ----
+loadScript();
+loadPreferences();
+updateWordCount();
+updateTeleprompterStyles();
+speedIndicator.textContent=state.speed;
+mirrorToggle.textContent=state.mirror?'ON':'OFF';
+guideToggle.textContent=state.readingGuide?'ON':'OFF';
+countdownToggle.textContent=state.countdown?'ON':'OFF';
+
+})();
+</script>
+</body>
+</html>
